@@ -334,6 +334,8 @@
             message += "\nPlease confirm availability and price.";
 
             var url = "https://wa.me/" + BAKERY_WHATSAPP + "?text=" + encodeURIComponent(message);
+            window.dataLayer = window.dataLayer || [];
+            window.dataLayer.push({ event: "order_form_submit", order_item: item });
             window.open(url, "_blank");
         });
     }
@@ -357,6 +359,49 @@
             });
         }
     }
+
+    /* ---------- Analytics: push contact taps to the GTM dataLayer ---------- */
+    window.dataLayer = window.dataLayer || [];
+
+    function track(eventName, params) {
+        var data = { event: eventName };
+        for (var k in params) if (params.hasOwnProperty(k)) data[k] = params[k];
+        window.dataLayer.push(data);
+    }
+
+    // Where on the page a link sits, e.g. "topbar", "hero", "contact", "footer"
+    function linkLocation(el) {
+        if (el.classList.contains("whatsapp-float")) return "floating_button";
+        if (el.closest(".topbar")) return "topbar";
+        if (el.closest("header")) return "header";
+        if (el.closest("footer")) return "footer";
+        var section = el.closest("section[id]");
+        return section ? section.id : "page";
+    }
+
+    var CONTACT_LINKS = [
+        { test: /^https:\/\/(wa\.me|api\.whatsapp\.com)\//, event: "whatsapp_click" },
+        { test: /^tel:/, event: "phone_click" },
+        { test: /^mailto:/, event: "email_click" },
+        { test: /instagram\.com/, event: "instagram_click" },
+        { test: /facebook\.com/, event: "facebook_click" },
+        { test: /(google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)/, event: "directions_click" }
+    ];
+
+    document.addEventListener("click", function (e) {
+        var link = e.target.closest("a[href]");
+        if (!link) return;
+        var href = link.getAttribute("href");
+        for (var i = 0; i < CONTACT_LINKS.length; i++) {
+            if (CONTACT_LINKS[i].test.test(href)) {
+                track(CONTACT_LINKS[i].event, {
+                    link_location: linkLocation(link),
+                    link_url: href.split("?")[0]
+                });
+                return;
+            }
+        }
+    });
 
     /* ---------- Footer year ---------- */
     var yearEl = document.getElementById("year");
