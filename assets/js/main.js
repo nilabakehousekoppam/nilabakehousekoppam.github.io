@@ -372,6 +372,7 @@
     // Where on the page a link sits, e.g. "topbar", "hero", "contact", "footer"
     function linkLocation(el) {
         if (el.classList.contains("whatsapp-float")) return "floating_button";
+        if (el.classList.contains("call-float")) return "floating_call_button";
         if (el.closest(".topbar")) return "topbar";
         if (el.closest("header")) return "header";
         if (el.closest("footer")) return "footer";
@@ -381,7 +382,7 @@
 
     var CONTACT_LINKS = [
         { test: /^https:\/\/(wa\.me|api\.whatsapp\.com)\//, event: "whatsapp_click" },
-        { test: /^tel:/, event: "phone_click" },
+        { test: /^tel:/, event: "call_click" },
         { test: /^mailto:/, event: "email_click" },
         { test: /instagram\.com/, event: "instagram_click" },
         { test: /facebook\.com/, event: "facebook_click" },
