@@ -36,9 +36,9 @@ import * as THREE from "./vendor/three.module.min.js";
     var camera = new THREE.PerspectiveCamera(32, 1, 0.1, 60);
 
     /* ---------- Lighting + a tiny studio environment for soft reflections ---------- */
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xcfe8ff, 0.6));
-    var key = new THREE.DirectionalLight(0xffffff, 1.45);
-    key.position.set(4, 8, 5);
+    scene.add(new THREE.HemisphereLight(0xfff5e9, 0xffdac8, 0.68));
+    var key = new THREE.DirectionalLight(0xfffaf0, 1.8);
+    key.position.set(5, 7, 5);
     key.castShadow = true;
     key.shadow.mapSize.set(lowPower ? 512 : 1024, lowPower ? 512 : 1024);
     key.shadow.camera.left = key.shadow.camera.bottom = -3.2;
@@ -49,17 +49,17 @@ import * as THREE from "./vendor/three.module.min.js";
     key.shadow.normalBias = 0.03;
     key.shadow.radius = 4;
     scene.add(key);
-    var rim = new THREE.DirectionalLight(0x66ccff, 1.2);
-    rim.position.set(-6, 3, -4);
+    var rim = new THREE.DirectionalLight(0xffede2, 1.2);
+    rim.position.set(-5, 4, -4);
     scene.add(rim);
 
     (function buildEnvironment() {
         var env = new THREE.Scene();
         env.add(new THREE.Mesh(
             new THREE.SphereGeometry(20, 24, 12),
-            new THREE.MeshBasicMaterial({ color: 0xcfeaff, side: THREE.BackSide })
+            new THREE.MeshBasicMaterial({ color: 0x514558, side: THREE.BackSide })
         ));
-        var panelMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+        var panelMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 1.1, 1.1), side: THREE.DoubleSide });
         [[0, 12, 0, 14, 14], [-14, 4, 6, 8, 10], [14, 6, -4, 6, 12]].forEach(function (p, i) {
             var m = new THREE.Mesh(new THREE.PlaneGeometry(p[3], p[4]), panelMat);
             m.position.set(p[0], p[1], p[2]);
@@ -97,9 +97,8 @@ import * as THREE from "./vendor/three.module.min.js";
         if (!matCache[k]) matCache[k] = new THREE.MeshPhysicalMaterial(Object.assign({ color: color, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.12 }, o || {}));
         return matCache[k];
     }
-    var CREAM = 0xf3e8d0, PIPED = 0xe9d9b6;
+    var CREAM = 0xfff4de, PIPED = 0xfff6e3;
 
-    var geoBox = new THREE.BoxGeometry(1, 1, 1);
     var geoIco = new THREE.IcosahedronGeometry(1, 0);
     var geoSphere = new THREE.SphereGeometry(1, 24, 16);
     var dummy = new THREE.Object3D();
@@ -109,24 +108,27 @@ import * as THREE from "./vendor/three.module.min.js";
     function rosetteGeo(kind) {
         if (rosetteCache[kind]) return rosetteCache[kind];
         var P = {
-            kiss: { r: 0.26, h: 0.24, flutes: 8, twist: 2.5, amp: 0.17, p: 1.6, q: 0.9 },
-            tall: { r: 0.21, h: 0.4, flutes: 7, twist: 3, amp: 0.15, p: 1.15, q: 1.3 },
-            tiny: { r: 0.085, h: 0.09, flutes: 6, twist: 2, amp: 0.14, p: 1.6, q: 0.9 },
-            swirl: { r: 0.3, h: 0.25, flutes: 6, twist: 4, amp: 0.14, p: 1.5, q: 0.8 }
+            kiss:  { r: 0.31, h: 0.31, flutes: 8 },
+            tall:  { r: 0.26, h: 0.46, flutes: 7 },
+            tiny:  { r: 0.16, h: 0.17, flutes: 6 },
+            swirl: { r: 0.34, h: 0.34, flutes: 7 }
         }[kind];
-        var pts = [], N = 22, i;
-        for (i = 0; i <= N; i++) {
-            var t = i / N;
-            var rad = P.r * Math.pow(1 - Math.pow(t, P.p), P.q) * (1 + 0.12 * Math.sin(t * Math.PI * 3));
-            pts.push(new THREE.Vector2(Math.max(rad, 0.0005), t * P.h));
+        var pts = [];
+        for (var i = 0; i <= 24; i++) {
+            var t = i / 24;
+            var radius = P.r * Math.pow(1 - t * t, 0.9) * (0.9 + 0.1 * Math.sin(3 * Math.PI * t));
+            pts.push(new THREE.Vector2(radius, t * P.h));
         }
-        var geo = new THREE.LatheGeometry(pts, 32);
+        // Twist the ridges along the piping, keeping each row of vertices in register.
+        var geo = new THREE.LatheGeometry(pts, P.flutes * 8);
         var pos = geo.attributes.position;
         for (i = 0; i < pos.count; i++) {
-            var x = pos.getX(i), yy = pos.getY(i), z = pos.getZ(i);
-            var ang = Math.atan2(z, x) + P.twist * (yy / P.h) * Math.PI;
-            var rr = Math.sqrt(x * x + z * z) * (1 + P.amp * Math.sin(P.flutes * ang));
-            pos.setXYZ(i, Math.cos(ang) * rr, yy, Math.sin(ang) * rr);
+            var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+            var angle = Math.atan2(z, x);
+            var ridge = Math.cos(P.flutes * angle);
+            var r = Math.hypot(x, z) * (1 + 0.16 * ridge - 0.04 * ridge * ridge);
+            angle += 1.45 * y / P.h;
+            pos.setXYZ(i, r * Math.cos(angle), y, r * Math.sin(angle));
         }
         geo.computeVertexNormals();
         geo.userData.h = P.h;
@@ -136,9 +138,12 @@ import * as THREE from "./vendor/three.module.min.js";
 
     function ring(group, n, radius, y, kind, material, onEach) {
         var geo = rosetteGeo(kind);
-        material.side = THREE.DoubleSide;
+        // Reserve a whole number of decorations for the slice so the knife misses them.
+        var count = Math.max(1, Math.round(n * WEDGE / (2 * Math.PI)));
         for (var i = 0; i < n; i++) {
-            var a = (i / n) * Math.PI * 2;
+            var a = i < count
+                ? A1 + (i + 0.5) * WEDGE / count
+                : A2 + (i - count + 0.5) * (2 * Math.PI - WEDGE) / (n - count);
             var m = new THREE.Mesh(geo, material);
             m.position.set(Math.cos(a) * radius, y, Math.sin(a) * radius);
             m.rotation.y = srange(0, 6.28);
@@ -148,9 +153,9 @@ import * as THREE from "./vendor/three.module.min.js";
     }
 
     function cherry(group, x, y, z) {
-        var c = new THREE.Mesh(geoSphere, gloss(0xc40f26));
-        c.scale.setScalar(0.15);
-        c.position.set(x, y, z);
+        var c = new THREE.Mesh(geoSphere, gloss(0xbe0014, { roughness: 0.28, clearcoat: 0.7 }));
+        c.scale.set(0.18, 0.17, 0.18);
+        c.position.set(x, y - 0.06, z);
         group.add(c);
     }
 
@@ -165,10 +170,15 @@ import * as THREE from "./vendor/three.module.min.js";
     function creamTop(group, h, color, o) {
         o = o || {};
         var th = o.thick || 0.2;
-        var m = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.03, R + 0.03, th, 64), o.glossy ? gloss(color, { roughness: 0.35, clearcoat: 0.4 }) : mat(color, { roughness: 0.45 }));
-        m.position.y = h - 0.12 + th / 2;
+        var profile = [
+            [0, 0], [R, 0], [R + 0.03, 0.03], [R + 0.03, th - 0.055],
+            [R + 0.022, th - 0.025], [R, th - 0.006], [R - 0.035, th], [0, th]
+        ].map(function (p) { return new THREE.Vector2(p[0], p[1]); });
+        var material = o.glossy ? gloss(color, { roughness: 0.35, clearcoat: 0.4 }) : mat(color);
+        var m = new THREE.Mesh(new THREE.LatheGeometry(profile, 96), material);
+        m.position.y = h - 0.12;
         group.add(m);
-        return h - 0.12 + th; // top surface
+        return m.position.y + th;
     }
 
     // Buttercream with horizontal comb ridges, as on the Mango / Pineapple / Pista / Strawberry cakes
@@ -257,18 +267,18 @@ import * as THREE from "./vendor/three.module.min.js";
     }
 
     /* ---------- The 12 cakes (keys = image file names in cakes.csv) ---------- */
-    var shaving = new THREE.BoxGeometry(1, 1, 1);
-    var CHOC = [0x2a130b, 0x44251a, 0x5b3626, 0x34190f];
+    var shaving = new THREE.IcosahedronGeometry(0.7);
+    var CHOC = [0x32170e, 0x482215, 0x582e1c, 0x3d1a0e];
     var NUGGET = [0xe19a1c, 0xeeae2c, 0xcf8414, 0xf3c14a];
 
     var MODELS = {
         "black-forest": function (g) {
             var H = 1.62;
             core(g, H, 0x3b2014);
-            coat(g, { n: 2600, geo: shaving, y0: 0.02, y1: H - 0.1, sx: 0.16, sy: 0.03, sz: 0.07, smin: 0.7, smax: 1.3, colors: CHOC });
+            coat(g, { n: 1950, geo: shaving, y0: 0.045, y1: H - 0.1, sx: 0.15, sy: 0.105, sz: 0.065, smin: 0.7, smax: 1.3, colors: CHOC });
             var T = creamTop(g, H, CREAM);
             ring(g, 9, R - 0.3, T, "kiss", mat(PIPED, { roughness: 0.4 }), function (i, a, m, h) { cherry(g, m.position.x, T + h + 0.03, m.position.z); });
-            mound(g, { n: 260, geo: shaving, y: T, peak: 0.3, radius: 0.62, sx: 0.16, sy: 0.04, sz: 0.08, smin: 0.8, smax: 1.3, colors: CHOC });
+            mound(g, { n: 190, geo: shaving, y: T, peak: 0.3, radius: 0.68, sx: 0.23, sy: 0.05, sz: 0.16, smin: 0.8, smax: 1.3, colors: CHOC });
             return H + 0.08;
         },
         "white-forest": function (g) {
@@ -417,7 +427,7 @@ import * as THREE from "./vendor/three.module.min.js";
         var layers = spec.layers;
         if (!layers) {
             layers = [];
-            var creamH = 0.11, body = top - spec.band, sp = (body - (spec.n - 1) * creamH) / spec.n;
+            var creamH = 0.135, body = top - spec.band, sp = (body - (spec.n - 1) * creamH) / spec.n;
             var sponges = [].concat(spec.sponge);
             for (i = 0; i < spec.n; i++) {
                 layers.push([sp, sponges[i % sponges.length], "sponge"]);
@@ -483,10 +493,13 @@ import * as THREE from "./vendor/three.module.min.js";
             }
             g.lineTo(M.r * S, Y(top - 0.02));
             g.fill();
+            g.save();
+            g.clip();
             for (k = 0; k < 160; k++) {
                 g.fillStyle = shade(M.c, (srand() - 0.5) * 0.14);
                 g.fillRect(srand() * M.r * S * 0.95, Y(top + srand() * M.peak * 0.9), 4, 2);
             }
+            g.restore();
         }
 
         var tex = new THREE.CanvasTexture(c);
@@ -498,7 +511,7 @@ import * as THREE from "./vendor/three.module.min.js";
     /* ---------- The cut ----------
        Each cake is built once and cloned. Clipping planes remove a wedge from the cake
        and keep only that wedge on the clone (the slice). Painted faces close the cuts. */
-    var WEDGE = 0.95;                 // slice angle (radians)
+    var WEDGE = Math.PI / 4;                 // slice angle (radians)
     var WMID = Math.PI / 2 + 1.0;     // slice direction in the cake's own frame
     var A1 = WMID - WEDGE / 2, A2 = WMID + WEDGE / 2;
     var N1 = new THREE.Vector3(Math.cos(A1 + Math.PI / 2), 0, Math.sin(A1 + Math.PI / 2)); // points into the wedge
@@ -507,8 +520,8 @@ import * as THREE from "./vendor/three.module.min.js";
     var sliceLocal = [new THREE.Plane(N1.clone(), 0), new THREE.Plane(N2.clone(), 0)];
     var bodyPlanes = [new THREE.Plane(), new THREE.Plane()];
     var slicePlanes = [new THREE.Plane(), new THREE.Plane()];
-    var SLICE_OUT = 0.5;
-    var HOME_YAW = WMID - (Math.PI / 2 + 0.95); // turns the slice towards the front left
+    var SLICE_OUT = 0.86;
+    var HOME_YAW = WMID - (Math.PI / 2 + 0.62); // turns the slice towards the front left
 
     function clipGroup(g, planes, intersect) {
         var map = new Map();
@@ -552,15 +565,19 @@ import * as THREE from "./vendor/three.module.min.js";
         clipGroup(slice, slicePlanes, false);
 
         var spec = INSIDE[key];
-        var faceTop = key === "honey-cake" || key === "vancho" ? top : top - 0.002;
-        var Wd = R + 0.03, Hc = faceTop + (spec.mound ? spec.mound.peak + 0.06 : 0.002);
-        var faceMat = new THREE.MeshStandardMaterial({ map: cutTexture(spec, faceTop, Wd, Hc), roughness: 0.85, side: THREE.DoubleSide, alphaTest: 0.5 });
+        var Wd = R + 0.03, Hc = top + (spec.mound ? spec.mound.peak + 0.06 : 0.002);
+        var faceMat = new THREE.MeshStandardMaterial({
+            map: cutTexture(spec, top, Wd, Hc), roughness: 0.85,
+            side: THREE.DoubleSide, alphaTest: 0.5,
+            // Keep the cross-section in front of the clipped shell at their shared edge.
+            polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2
+        });
         addCutFaces(body, faceMat, Wd, Hc);
         addCutFaces(slice, faceMat, Wd, Hc);
 
         var g = new THREE.Group();
         g.add(body, slice);
-        g.userData = { top: top, body: body, slice: slice };
+        g.userData = { body: body, slice: slice };
         return g;
     }
 
@@ -577,57 +594,41 @@ import * as THREE from "./vendor/three.module.min.js";
     var built = {};
     var current = null;
 
-    /* ---------- Stage: cake board and sprinkles ---------- */
+    /* ---------- Stage: porcelain cake plate with a gold rim ---------- */
     var root = new THREE.Group();
     scene.add(root);
 
-    var goldEdge = new THREE.Mesh(new THREE.CylinderGeometry(2.06, 2.06, 0.03, 80), mat(0xc9a45c, { roughness: 0.4, metalness: 0.4 }));
-    goldEdge.position.y = 0.015;
+    var goldEdge = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.12, 0.075, 112), mat(0xf0ad48, { roughness: 0.4, metalness: 0.4 }));
+    goldEdge.position.y = -0.0075;
     root.add(goldEdge);
-    var board = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.05, 0.03, 80), mat(0xffffff, { roughness: 0.4 }));
+    // Bake soft contact shading into the plate so it also reads on low-resolution shadows.
+    var plateCanvas = document.createElement("canvas");
+    plateCanvas.width = plateCanvas.height = 256;
+    var plateContext = plateCanvas.getContext("2d");
+    var shading = plateContext.createRadialGradient(128, 128, 0, 128, 128, 128);
+    shading.addColorStop(0, "#92827a");
+    shading.addColorStop(0.7, "#d4c1b3");
+    shading.addColorStop(0.95, "#f4f3ee");
+    plateContext.fillStyle = shading;
+    plateContext.fillRect(0, 0, 256, 256);
+    var plateMap = new THREE.CanvasTexture(plateCanvas);
+    plateMap.colorSpace = THREE.SRGBColorSpace;
+    var board = new THREE.Mesh(new THREE.CylinderGeometry(2.14, 2.15, 0.03, 112),
+        new THREE.MeshStandardMaterial({ map: plateMap, roughness: 0.4 }));
     board.position.y = 0.045;
     board.receiveShadow = true;
     root.add(board);
+    var trim = new THREE.Mesh(new THREE.TorusGeometry(2.07, 0.012, 6, 112), goldEdge.material);
+    trim.rotation.x = Math.PI / 2;
+    trim.position.y = BASE;
+    root.add(trim);
 
     var cakeSlot = new THREE.Group();
     cakeSlot.position.y = BASE;
     root.add(cakeSlot);
 
-    var SPR = 64;
-    var sprinkles = new THREE.InstancedMesh(
-        new THREE.CapsuleGeometry(0.035, 0.15, 4, 8),
-        new THREE.MeshStandardMaterial({ roughness: 0.45 }),
-        SPR
-    );
-    var sprData = [];
-    var palette = [0x009fe8, 0xffffff, 0xff7aa8, 0xffd34d, 0x3f3f95, 0x66ccff].map(function (c) { return new THREE.Color(c); });
-    function rand(a, b) { return a + Math.random() * (b - a); }
-    for (var s = 0; s < SPR; s++) {
-        sprData.push({
-            a: Math.random() * Math.PI * 2, r: rand(3.3, 4.3), y: rand(0.1, 2.3),
-            sp: rand(0.12, 0.35) * (Math.random() < 0.5 ? -1 : 1), bob: rand(0, 6.28),
-            rx: rand(0, 3), ry: rand(0, 3), rs: rand(0.4, 1.4)
-        });
-        sprinkles.setColorAt(s, palette[s % palette.length]);
-    }
-    sprinkles.instanceColor.needsUpdate = true;
-    scene.add(sprinkles);
-
-    function updateSprinkles(t) {
-        for (var i = 0; i < SPR; i++) {
-            var d = sprData[i], a = d.a + t * d.sp;
-            // swing around the back half only, so nothing ever floats in front of the cake
-            dummy.position.set(Math.cos(a) * d.r, d.y + Math.sin(t * 0.8 + d.bob) * 0.15, -Math.abs(Math.sin(a)) * d.r * 0.9 - 0.4);
-            dummy.rotation.set(d.rx + t * d.rs, d.ry + t * d.rs * 0.7, 0);
-            dummy.scale.set(1, 1, 1);
-            dummy.updateMatrix();
-            sprinkles.setMatrixAt(i, dummy.matrix);
-        }
-        sprinkles.instanceMatrix.needsUpdate = true;
-    }
-
     /* ---------- Switching cakes ---------- */
-    var popT = 1, spinVel = 0, topY = 1.8, sliceT = 1;
+    var spinVel = 0, shownAt = 0, initialCake = true;
 
     function showCake(i, instant) {
         cakeIndex = (i + cakes.length) % cakes.length;
@@ -639,10 +640,10 @@ import * as THREE from "./vendor/three.module.min.js";
         }
         current = built[c.key];
         current.visible = true;
-        topY = current.userData.top;
-        popT = instant ? 1 : 0;
-        sliceT = reduceMotion ? 1 : (instant ? -0.5 : -0.35); // slice slides out after a short pause
-        if (!instant) spinVel += 5;
+        shownAt = performance.now();
+        initialCake = instant;
+        if (reduceMotion) yaw = HOME_YAW;
+        spinVel = instant || reduceMotion ? 0 : 2;
 
         var nameEl = document.getElementById("flavourName");
         var labelEl = document.getElementById("flavourLabel");
@@ -672,6 +673,7 @@ import * as THREE from "./vendor/three.module.min.js";
         kick();
     });
     canvas.addEventListener("pointermove", function (e) {
+        if (reduceMotion && !dragging) return;
         var rect = canvas.getBoundingClientRect();
         tpx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
         tpy = ((e.clientY - rect.top) / rect.height) * 2 - 1;
@@ -704,7 +706,8 @@ import * as THREE from "./vendor/three.module.min.js";
         if (!w || !h) return;
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
-        camera.userData.dist = Math.max(10.5, 7.4 / (0.5734 * camera.aspect));
+        var viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        camera.userData.dist = Math.max(9.85, 5.85 / (viewHeight * camera.aspect));
         camera.updateProjectionMatrix();
         kick();
     }
@@ -712,50 +715,62 @@ import * as THREE from "./vendor/three.module.min.js";
     else window.addEventListener("resize", resize);
 
     /* ---------- Render loop ---------- */
-    var visible = true, running = false, idleUntil = 0, last = performance.now(), clock = 0;
+    var inView = true, contextLost = false, running = false, last = performance.now(), clock = 0;
 
     function kick() {
-        idleUntil = performance.now() + 2500;
-        if (!running && visible) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+        if (running || !inView || document.hidden || contextLost) return;
+        running = true;
+        last = performance.now();
+        requestAnimationFrame(frame);
     }
 
     function frame(now) {
-        var dt = Math.min(0.05, (now - last) / 1000);
+        running = false;
+        if (!inView || document.hidden || contextLost) return;
+        var dt = THREE.MathUtils.clamp((now - last) / 1000, 0, 0.05);
         last = now;
         if (!reduceMotion) clock += dt;
 
-        if (!dragging) {
+        if (!dragging && !reduceMotion) {
             yaw += spinVel * dt;
             spinVel *= Math.pow(0.02, dt);
             if (Math.abs(spinVel) < 0.6) {
                 // settle back to the angle that shows the cut, with a gentle sway
-                var home = HOME_YAW + (reduceMotion ? 0 : Math.sin(clock * 0.45) * 0.38);
+                var home = HOME_YAW + Math.sin(clock * 0.45) * 0.12;
                 home += Math.round((yaw - home) / (Math.PI * 2)) * Math.PI * 2;
                 yaw += (home - yaw) * (1 - Math.exp(-dt * 1.6));
             }
         }
-        px += (tpx - px) * (1 - Math.exp(-dt * 5));
-        py += (tpy - py) * (1 - Math.exp(-dt * 5));
+        if (!reduceMotion) {
+            px += (tpx - px) * (1 - Math.exp(-dt * 5));
+            py += (tpy - py) * (1 - Math.exp(-dt * 5));
+        }
 
-        if (popT < 1) popT = Math.min(1, popT + dt * 2.2);
+        // Time transitions independently of the capped spin step on slow devices.
+        var elapsed = Math.max(0, (now - shownAt) / 1000);
+        var popT = initialCake || reduceMotion ? 1 : Math.min(1, elapsed * 2.2);
         var e = popT === 1 ? 1 : 1 + 2.70158 * Math.pow(popT - 1, 3) + 1.70158 * Math.pow(popT - 1, 2); // easeOutBack
         cakeSlot.scale.setScalar(Math.max(0.001, e));
 
-        var scrollY = window.scrollY || 0;
-        root.rotation.y = yaw + scrollY * 0.003;
-        root.position.y = reduceMotion ? 0 : Math.sin(clock * 1.2) * 0.07;
+        root.rotation.y = yaw;
+        root.position.y = reduceMotion ? 0 : Math.sin(clock * 1.2) * 0.035;
         root.rotation.z = px * 0.03;
 
-        var elev = 0.56 + py * 0.08 - Math.min(scrollY, 600) * 0.0001;
+        var elev = 0.54 + py * 0.06;
         var dist = camera.userData.dist || 11;
         camera.position.set(Math.sin(px * 0.25) * dist * 0.15, Math.sin(elev) * dist, Math.cos(elev) * dist);
         camera.lookAt(0, 0.8, 0);
 
-        if (sliceT < 1) sliceT = Math.min(1, sliceT + dt * 1.3);
         if (current) {
-            var st = Math.max(0, sliceT), out = SLICE_OUT * (1 - Math.pow(1 - st, 3));
+            var delay = initialCake ? 0.38 : 0.27;
+            var slide = reduceMotion ? 1 : THREE.MathUtils.clamp((elapsed - delay) * 1.3, 0, 1);
+            var out = SLICE_OUT * (1 - Math.pow(1 - slide, 3));
             var sl = current.userData.slice;
-            sl.position.set(Math.cos(WMID) * out, 0, Math.sin(WMID) * out);
+            // Slide the cake back a little as the slice opens, keeping both on the plate.
+            sl.position.set(Math.cos(WMID + 0.06) * out, 0, Math.sin(WMID + 0.06) * out);
+            sl.rotation.y = -0.15 * out;
+            cakeSlot.position.x = -0.49 * sl.position.x;
+            cakeSlot.position.z = -0.49 * sl.position.z;
             root.updateMatrixWorld(true);
             for (var k = 0; k < 2; k++) {
                 bodyPlanes[k].copy(bodyLocal[k]).applyMatrix4(current.userData.body.matrixWorld);
@@ -763,36 +778,39 @@ import * as THREE from "./vendor/three.module.min.js";
             }
         }
 
-        updateSprinkles(clock);
         renderer.render(scene, camera);
 
-        if (visible && (!reduceMotion || dragging || now < idleUntil || Math.abs(spinVel) > 0.01 || popT < 1 || sliceT < 1)) {
+        if (!reduceMotion) {
+            running = true;
             requestAnimationFrame(frame);
-        } else {
-            running = false;
         }
     }
 
     if ("IntersectionObserver" in window) {
         new IntersectionObserver(function (entries) {
-            visible = entries[0].isIntersecting;
-            if (visible) kick();
+            inView = entries[0].isIntersecting;
+            if (inView) kick();
         }, { rootMargin: "100px" }).observe(visual);
     }
-    document.addEventListener("visibilitychange", function () {
-        visible = !document.hidden;
-        if (visible) kick();
-    });
+    document.addEventListener("visibilitychange", kick);
     canvas.addEventListener("webglcontextlost", function (e) {
         e.preventDefault();
-        visual.classList.remove("hero-3d"); // fall back to the photo
+        contextLost = true;
+        visual.classList.remove("hero-3d");
+        if (flavourBtn) flavourBtn.hidden = true;
+        showCake(0, true);
+    });
+    canvas.addEventListener("webglcontextrestored", function () {
+        contextLost = false;
+        start();
     });
 
     /* ---------- Go: follow the menu in cakes.csv ---------- */
     function start() {
+        if (contextLost) return;
         showCake(0, true);
-        resize();
         visual.classList.add("hero-3d");
+        resize();
         if (flavourBtn) flavourBtn.hidden = false;
         kick();
     }
