@@ -81,11 +81,18 @@
     /* ---------- Pre-select an item in the order form ---------- */
     var orderItemSelect = document.getElementById("orderItem");
 
+    function updateOrderPrices() {
+        var selected = orderItemSelect.selectedOptions[0];
+        document.getElementById("orderPrices").textContent = selected?.dataset.prices || "";
+    }
+    if (orderItemSelect) orderItemSelect.addEventListener("change", updateOrderPrices);
+
     function chooseItem(name) {
         if (!orderItemSelect || !name) return;
         var match = Array.prototype.find.call(orderItemSelect.options, function (o) { return o.value === name; });
         if (match) {
             orderItemSelect.value = name;
+            updateOrderPrices();
             orderItemSelect.classList.remove("invalid");
         }
     }
@@ -109,16 +116,17 @@
         var base = cake.image.replace(/\.[^.]+$/, "");
         var col = document.createElement("article");
         col.className = "cake-card reveal";
-        col.innerHTML =
+        var media = cake.image ?
             '<div class="cake-media">' +
                 '<img src="assets/cake/web/' + encodeURI(base) + '.webp" ' +
                     'data-fallback="assets/cake/' + encodeURI(cake.image) + '" ' +
                     'alt="' + escapeHtml(cake.name) + '" loading="lazy" width="900" height="600">' +
-                '<span class="price-tag">' + escapeHtml(cake.price) + '</span>' +
-            '</div>' +
+            '</div>' : "";
+        col.innerHTML = media +
             '<div class="cake-body">' +
                 '<h3>' + escapeHtml(cake.name) + '</h3>' +
-                '<p>' + escapeHtml(cake.description) + '</p>' +
+                '<div class="price-tag">' + escapeHtml(cake.prices.join(" · ")) + '</div>' +
+                (cake.description ? '<p>' + escapeHtml(cake.description) + '</p>' : "") +
                 '<button type="button" class="cake-order" data-order-item="' + escapeHtml(cake.name) + '">' +
                     '<i class="bi bi-bag-plus"></i> Order this cake' +
                 '</button>' +
@@ -126,6 +134,7 @@
 
         // Use the original photo if there is no optimised .webp copy yet
         var img = col.querySelector("img");
+        if (!img) return col;
         img.addEventListener("error", function onErr() {
             img.removeEventListener("error", onErr);
             img.src = img.getAttribute("data-fallback");
@@ -168,11 +177,19 @@
             var idx = header.indexOf(name);
             return idx === -1 ? fallback : idx;
         }
-        var cols = { name: col("name", 0), price: col("price", 1), description: col("description", 2), image: col("image", 3) };
+        var cols = {
+            name: col("name", 0), price: col("price", 1), halfKg: header.indexOf("half_kg"),
+            description: col("description", 2), image: col("image", 3)
+        };
         return rows.slice(1).map(function (r) {
+            var full = (r[cols.price] || "").trim();
+            var half = (r[cols.halfKg] || "").trim();
+            var prices = [];
+            if (half) prices.push("0.5 kg " + half);
+            if (full) prices.push(full.replace(/^(.+?)\s+per kg$/i, "1 kg $1"));
             return {
                 name: (r[cols.name] || "").trim(),
-                price: (r[cols.price] || "").trim(),
+                prices: prices,
                 description: (r[cols.description] || "").trim(),
                 image: (r[cols.image] || "").trim()
             };
@@ -206,8 +223,12 @@
             })
             : fetchCsv(localCsv);
 
+        // The 3D display uses the same parsed menu and prices as the order form.
+        window.nilaCakeMenu = menu;
         menu
             .then(function (cakes) {
+                var blackForest = cakes.find(function (cake) { return cake.image === "black-forest.png"; });
+                if (blackForest) document.getElementById("priceMain").textContent = blackForest.prices.join("\n");
                 if (!cakes.length) {
                     cakeListEl.innerHTML = '<p class="cake-status">No cakes to display right now.</p>';
                     return;
@@ -231,6 +252,7 @@
                         var opt = document.createElement("option");
                         opt.value = cake.name;
                         opt.textContent = cake.name;
+                        opt.dataset.prices = cake.prices.join(" · ");
                         orderItemSelect.appendChild(opt);
                     }
                 });

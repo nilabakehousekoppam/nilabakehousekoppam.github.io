@@ -1,5 +1,5 @@
 /* Nila Bake House – 3D hero cakes (three.js).
-   One 3D model per cake on the menu (assets/data/cakes.csv), modelled to match the menu photos.
+   Models are matched to the menu by photo filename.
    Loaded as an ES module. If WebGL or the module is unavailable the page
    keeps showing the regular cake photo, so nothing breaks. */
 import * as THREE from "./vendor/three.module.min.js";
@@ -587,7 +587,7 @@ import * as THREE from "./vendor/three.module.min.js";
         ["Vancho", "vancho"], ["Butter Scotch", "butterscotch"], ["Honey Cake", "honey-cake"],
         ["Nutty Bubly", "nutty-bubly"], ["Pista Cake", "pista"], ["Strawberry Cake", "strawberry"],
         ["Mango Cake", "mango"], ["Pineapple Cake", "pineapple"], ["Chocolate Cake", "chocolate"]
-    ].map(function (p) { return { name: p[0], price: "", key: p[1] }; });
+    ].map(function (p) { return { name: p[0], prices: [], key: p[1] }; });
 
     var cakes = DEFAULTS;
     var cakeIndex = 0;
@@ -648,13 +648,11 @@ import * as THREE from "./vendor/three.module.min.js";
         var nameEl = document.getElementById("flavourName");
         var labelEl = document.getElementById("flavourLabel");
         var priceEl = document.getElementById("priceMain");
-        var unitEl = document.getElementById("priceUnit");
         if (nameEl) nameEl.textContent = c.name;
         if (labelEl) labelEl.textContent = c.key === "black-forest" ? "Signature" : "Our cake";
-        if (priceEl && c.price) {
-            var m = c.price.match(/^(.*?)\s*(per\s.*)$/i);
-            priceEl.textContent = m ? m[1] : c.price;
-            if (unitEl) unitEl.textContent = m ? m[2] : "";
+        if (priceEl) {
+            priceEl.textContent = c.prices.join("\n");
+            priceEl.closest(".hero-chip").hidden = !c.prices.length;
         }
         if (flavourBtn) flavourBtn.setAttribute("aria-label", "Show next cake, currently " + c.name);
         kick();
@@ -815,19 +813,18 @@ import * as THREE from "./vendor/three.module.min.js";
         kick();
     }
 
-    fetch("assets/data/cakes.csv")
-        .then(function (r) { if (!r.ok) throw new Error("csv"); return r.text(); })
-        .then(function (text) {
+    Promise.resolve(window.nilaCakeMenu)
+        .then(function (menu) {
+            if (!menu) return;
             var list = [];
-            text.split(/\r?\n/).slice(1).forEach(function (line) {
-                if (!line.trim()) return;
-                var parts = line.split(",");
-                if (parts.length < 4) return;
-                var k = parts[parts.length - 1].trim().replace(/\.[^.]+$/, "");
-                if (MODELS[k]) list.push({ name: parts[0].trim(), price: parts[1].trim(), key: k });
+            menu.forEach(function (cake) {
+                var key = cake.image.replace(/\.[^.]+$/, "");
+                if (Object.prototype.hasOwnProperty.call(MODELS, key)) {
+                    list.push({ name: cake.name, prices: cake.prices, key: key });
+                }
             });
             if (list.length) cakes = list;
         })
-        .catch(function () { /* keep the built-in list */ })
+        .catch(function () { /* Use the built-in models without quoting prices. */ })
         .then(start);
 })();

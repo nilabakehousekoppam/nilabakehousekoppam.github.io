@@ -31,7 +31,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
-    <link rel="stylesheet" href="assets/css/style.css?v=5">
+    <link rel="stylesheet" href="assets/css/style.css?v=6">
 
     <script type="application/ld+json">
     {
@@ -152,7 +152,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             </button>
             <div class="hero-chip chip-bottom">
                 <i class="bi bi-cake2-fill"></i>
-                <div><strong id="priceMain">From ₹600</strong><span id="priceUnit">per kg</span></div>
+                <strong id="priceMain">0.5 kg ₹350<br>1 kg ₹650</strong>
             </div>
         </div>
     </div>
@@ -189,7 +189,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
         <div class="section-head reveal">
             <span class="eyebrow">Our Menu</span>
             <h2>Our Special Cakes</h2>
-            <p>Choose from our most loved flavours. All prices mentioned are per kilogram.</p>
+            <p>Choose your flavour and check the price for your preferred size.</p>
         </div>
 
         <!-- Cards are built from assets/data/cakes.csv -->
@@ -287,7 +287,8 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                     </div>
                     <div class="field">
                         <label for="quantity">Quantity / Weight</label>
-                        <input type="text" id="quantity" placeholder="e.g., 1kg, 2kg, 2 cakes" required>
+                        <input type="text" id="quantity" placeholder="e.g., 0.5 kg, 1 kg, 2 cakes" aria-describedby="orderPrices" required>
+                        <small class="hint" id="orderPrices" aria-live="polite"></small>
                     </div>
                 </div>
                 <div class="field">
@@ -503,13 +504,14 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <i class="bi bi-whatsapp"></i><span>Chat with us</span>
 </a>
 
-<script src="assets/js/main.js?v=5"></script>
-<script type="module" src="assets/js/scene3d.js?v=5"></script>
+<script src="assets/js/main.js?v=6"></script>
+<script type="module" src="assets/js/scene3d.js?v=6"></script>
 
 <!--
 HOW TO UPDATE THE MENU:
 1. Edit the Google Sheet set in MENU_SHEET_URL (assets/js/main.js), with columns
-   name, price, description, image. Changes show on the site within a few minutes.
+   name, price, description, image, half_kg. Use "₹650 per kg" for price and "₹350" for half_kg.
+   Leave prices and images blank when unavailable.
    If the Sheet can't be loaded, the site uses assets/data/cakes.csv instead.
 2. Put the cake photo in assets/cake/ with the same filename as the "image" column.
 3. Optional: add a smaller, faster copy at assets/cake/web/<name>.webp.
