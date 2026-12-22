@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://nilabakehousekoppam.github.io/sitemap.xml
